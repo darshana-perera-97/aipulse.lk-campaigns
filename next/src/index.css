@@ -1,0 +1,78 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap");
+@import "tailwindcss";
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    font-family: "DM Sans", sans-serif;
+    background: #f6f8f7;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,.02)];
+  }
+
+  .section-title {
+    @apply text-sm font-bold tracking-[-0.01em] text-slate-900;
+  }
+
+  .section-subtitle {
+    @apply mt-1 text-[11px] text-slate-400;
+  }
+
+  .primary-btn {
+    @apply inline-flex items-center gap-2 rounded-xl bg-[#087a53] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_4px_10px_rgba(8,122,83,.15)] transition hover:bg-[#066a48];
+  }
+
+  .secondary-btn {
+    @apply inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50;
+  }
+
+  .select-btn {
+    @apply inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-medium text-slate-600 transition hover:bg-slate-50;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-[#42ad88] focus:ring-2 focus:ring-[#42ad88]/10;
+  }
+
+  .field-label {
+    @apply text-[11px] font-semibold text-slate-600;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #cbd5e1;
+}
