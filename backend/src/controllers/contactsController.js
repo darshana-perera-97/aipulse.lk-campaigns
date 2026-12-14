@@ -1,8 +1,10 @@
 const { store, createId, save } = require("../data/store");
+const { isLiveRecord } = require("../data/records");
+const { buildAnalytics } = require("../services/metrics");
 
 function listContacts(req, res) {
   const { q, source } = req.query;
-  let results = [...store.contacts];
+  let results = store.contacts.filter(isLiveRecord);
 
   if (source) {
     results = results.filter((c) => c.source === source);
@@ -18,13 +20,18 @@ function listContacts(req, res) {
     );
   }
 
+  const summary = buildAnalytics().contactsSummary;
   res.json({
     success: true,
     data: results,
     total: results.length,
     meta: {
-      totalContacts: store.contacts.length,
-      whatsappVerified: store.contacts.filter((c) => c.whatsappVerified).length,
+      totalContacts: summary.total,
+      totalChange: summary.totalChange,
+      whatsappVerified: summary.whatsappVerified,
+      verifiedRate: summary.verifiedRate,
+      lists: summary.lists,
+      listsChange: summary.listsChange,
     },
   });
 }

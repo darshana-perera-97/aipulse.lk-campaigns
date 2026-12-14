@@ -5,6 +5,7 @@ const leadsRouter = require("./leads");
 const templatesRouter = require("./templates");
 const analyticsRouter = require("./analytics");
 const settingsRouter = require("./settings");
+const whatsappRouter = require("./whatsapp");
 
 const router = express.Router();
 
@@ -25,5 +26,6 @@ router.use("/leads", leadsRouter);
 router.use("/templates", templatesRouter);
 router.use("/analytics", analyticsRouter);
 router.use("/settings", settingsRouter);
+router.use("/whatsapp", whatsappRouter);
 
 module.exports = router;

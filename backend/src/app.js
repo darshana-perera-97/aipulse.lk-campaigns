@@ -1,3 +1,4 @@
+const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
@@ -14,6 +15,7 @@ app.use(
   })
 );
 app.use(express.json({ limit: "1mb" }));
+app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 app.use(morgan(env.nodeEnv === "production" ? "combined" : "dev"));
 
 app.get("/", (req, res) => {

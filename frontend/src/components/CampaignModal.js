@@ -1,9 +1,78 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon } from "./ui/Icon";
+import { api, upload, API_BASE } from "../api/client";
+import { useApi } from "../api/useApi";
+import { formatCount, previewMessage } from "../api/format";
 
-export function CampaignModal({ onClose }) {
+export function CampaignModal({ onClose, onCreated }) {
   const [step, setStep] = useState(1);
-  const [launched, setLaunched] = useState(false);
+  const [launched, setLaunched] = useState(null);
+  const [name, setName] = useState("June webinar invitation");
+  const [audienceId, setAudienceId] = useState("");
+  const [templateId, setTemplateId] = useState("");
+  const [message, setMessage] = useState("");
+  const [schedule, setSchedule] = useState("now");
+  const [runAt, setRunAt] = useState("2026-06-08T10:00");
+  const [media, setMedia] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const { data: settings } = useApi("/api/settings");
+  const { data: templates } = useApi("/api/templates");
+  const { data: contactList } = useApi("/api/contacts");
+  const templateList = templates || [];
+  const audiences = useMemo(() => {
+    const contacts = contactList || [];
+    const withPhone = contacts.filter((contact) => String(contact.phone || "").trim());
+    const fromLeads = withPhone.filter((contact) => contact.source === "Lead finder");
+    return [
+      { id: "all-phones", name: "All contacts with a phone", contacts: withPhone.length, verified: withPhone.length },
+      { id: "lead-finder", name: "Lead finder contacts", contacts: fromLeads.length, verified: fromLeads.length },
+    ];
+  }, [contactList]);
+  const audience = audiences.find((item) => item.id === audienceId) || audiences[0];
+  const template = templateList.find((item) => item.id === templateId) || templateList[0];
+
+  useEffect(() => {
+    if (!audienceId && audiences[0]) setAudienceId(audiences[0].id);
+  }, [audienceId, audiences]);
+
+  useEffect(() => {
+    if (!templateId && templateList.length) {
+      const preferred = templateList.find((item) => item.id === "tpl-webinar") || templateList[0];
+      setTemplateId(preferred.id);
+    }
+  }, [templateId, templateList]);
+
+  useEffect(() => {
+    if (template?.text) setMessage(template.text);
+  }, [template]);
+
+  const launch = async () => {
+    setSubmitting(true);
+    setError("");
+    try {
+      const payload = await api("/api/campaigns", {
+        method: "POST",
+        body: {
+          name,
+          segment: audience?.name,
+          templateId: template?.id,
+          message,
+          channel: "WhatsApp",
+          status: schedule === "later" ? "Scheduled" : "Active",
+          runAt: schedule === "later" ? new Date(runAt).toISOString() : null,
+          media,
+        },
+      });
+      setLaunched(payload.data);
+    } catch (err) {
+      setError(err.message || "Could not create the campaign");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   if (launched) {
     return (
       <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm">
@@ -12,14 +81,37 @@ export function CampaignModal({ onClose }) {
             <Icon name="check" size={30} />
           </div>
           <h2 className="mt-5 text-xl font-bold">Campaign is ready!</h2>
-          <p className="mt-2 text-sm leading-6 text-[#65676b]">Your campaign has been scheduled for June 8 at 10:00 AM.</p>
-          <button onClick={onClose} className="primary-btn mt-6 w-full justify-center">
+          <p className="mt-2 text-sm leading-6 text-[#65676b]">
+            {launched.status === "Scheduled"
+              ? `${launched.name} is scheduled for ${launched.time}. It sends when WhatsApp is connected.`
+              : `${launched.name} will send to saved contacts with a phone number. If WhatsApp is not linked yet, it waits until you connect.`}
+          </p>
+          <button onClick={onCreated || onClose} className="primary-btn mt-6 w-full justify-center">
             View campaigns
           </button>
         </div>
       </div>
     );
   }
+
+  const preview = previewMessage(message, settings?.profile);
+
+  const onFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setUploading(true);
+    setError("");
+    try {
+      const payload = await upload("/api/campaigns/media", file);
+      setMedia(payload.data);
+    } catch (err) {
+      setError(err.message || "Could not upload the attachment");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 backdrop-blur-sm sm:items-center sm:p-5">
       <div className="max-h-[94vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:rounded-md">
@@ -45,25 +137,35 @@ export function CampaignModal({ onClose }) {
               <div className="mt-6 space-y-5">
                 <label className="field-label">
                   Campaign name
-                  <input className="input mt-2" defaultValue="June webinar invitation" />
+                  <input className="input mt-2" value={name} onChange={(event) => setName(event.target.value)} />
                 </label>
                 <label className="field-label">
                   Audience
-                  <select className="input mt-2">
-                    <option>Marketing leaders · 1,248 contacts</option>
-                    <option>Warm prospects · 2,480 contacts</option>
-                    <option>SaaS founders · 864 contacts</option>
+                  <select className="input mt-2" value={audience?.id || ""} onChange={(event) => setAudienceId(event.target.value)}>
+                    {audiences.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name} · {formatCount(item.contacts)} contacts
+                      </option>
+                    ))}
                   </select>
                 </label>
-                <div className="rounded-md border border-[#CCDFFF] bg-[#EBF5FF] p-4">
-                  <div className="flex gap-3">
-                    <Icon name="users" className="text-[#1877F2]" />
-                    <div>
-                      <p className="text-xs font-semibold text-[#1c1e21]">1,248 people will receive this campaign</p>
-                      <p className="mt-1 text-[10px] text-[#65676b]">1,203 have a verified WhatsApp number</p>
+                {audience && (
+                  <div className="rounded-md border border-[#CCDFFF] bg-[#EBF5FF] p-4">
+                    <div className="flex gap-3">
+                      <Icon name="users" className="text-[#1877F2]" />
+                      <div>
+                        <p className="text-xs font-semibold text-[#1c1e21]">
+                          {formatCount(audience.contacts)} people will receive this campaign
+                        </p>
+                        <p className="mt-1 text-[10px] text-[#65676b]">
+                          {audience.contacts
+                            ? `${formatCount(audience.verified)} have a phone number and can receive this campaign`
+                            : "Save leads with a phone number before this campaign can send"}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
             </div>
           )}
@@ -75,36 +177,57 @@ export function CampaignModal({ onClose }) {
                 <div>
                   <label className="field-label">
                     Template
-                    <select className="input mt-2">
-                      <option>Webinar reminder</option>
-                      <option>New product announcement</option>
+                    <select className="input mt-2" value={template?.id || ""} onChange={(event) => setTemplateId(event.target.value)}>
+                      {templateList.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.title}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <label className="field-label mt-5 block">
                     Message
-                    <textarea
-                      className="input mt-2 min-h-40 resize-none leading-6"
-                      defaultValue={"Hi {{first_name}} 👋\n\nJoin us for a live session on scaling your growth with WhatsApp.\n\nSave your spot below!"}
-                    />
+                    <textarea className="input mt-2 min-h-40 resize-none leading-6" value={message} onChange={(event) => setMessage(event.target.value)} />
                   </label>
                   <div className="mt-2 flex justify-between text-[10px] text-[#8a8d91]">
-                    <span>Variables: first_name</span>
-                    <span>148 / 1,024</span>
+                    <span>Variables: first_name, company</span>
+                    <span>{message.length} / 1,024</span>
                   </div>
+                  <label className="field-label mt-5 block">
+                    Attachment
+                    <input
+                      className="mt-2 block w-full text-xs text-[#65676b]"
+                      type="file"
+                      accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx"
+                      onChange={onFile}
+                    />
+                  </label>
+                  {uploading && <p className="mt-2 text-xs text-[#65676b]">Uploading…</p>}
+                  {media && (
+                    <div className="mt-2 flex items-center justify-between rounded-md bg-[#f7f8fa] px-3 py-2 text-xs">
+                      <span className="truncate pr-3">
+                        {media.kind}: {media.originalName}
+                      </span>
+                      <button type="button" onClick={() => setMedia(null)} className="font-semibold text-[#1877F2]">
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                  {error && <p className="mt-4 text-sm text-[#c95665]">{error}</p>}
                 </div>
                 <div>
                   <p className="field-label mb-2">Preview</p>
                   <div className="rounded-2xl bg-[#f7f8fa] p-4">
                     <div className="rounded-2xl rounded-tl-md bg-[#E7F3FF] p-3">
-                      <p className="text-[12px] leading-5 text-[#1c1e21]">
-                        Hi Jordan 👋
-                        <br />
-                        <br />
-                        Join us for a live session on scaling your growth with WhatsApp.
-                        <br />
-                        <br />
-                        Save your spot below!
-                      </p>
+                      {media?.kind === "image" && (
+                        <img src={`${API_BASE}${media.url}`} alt="" className="mb-2 max-h-32 w-full rounded-lg object-cover" />
+                      )}
+                      {media && media.kind !== "image" && (
+                        <p className="mb-2 text-[10px] font-semibold text-[#1877F2]">
+                          {media.kind}: {media.originalName}
+                        </p>
+                      )}
+                      <p className="whitespace-pre-line text-[12px] leading-5 text-[#1c1e21]">{preview || "Attachment only"}</p>
                       <p className="mt-2 text-right text-[10px] text-[#8a8d91]">10:42 AM</p>
                     </div>
                   </div>
@@ -118,27 +241,40 @@ export function CampaignModal({ onClose }) {
               <p className="section-subtitle">Confirm the details before launching.</p>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 {[
-                  ["Campaign", "June webinar invitation"],
-                  ["Audience", "1,248 contacts"],
-                  ["Template", "Webinar reminder"],
-                  ["Estimated credits", "1,203 credits"],
-                ].map(([a, b]) => (
-                  <div key={a} className="rounded-md bg-[#f7f8fa] p-4">
-                    <p className="text-[10px] text-[#8a8d91]">{a}</p>
-                    <p className="mt-1 text-xs font-semibold text-[#1c1e21]">{b}</p>
+                  ["Campaign", name],
+                  ["Audience", audience ? `${formatCount(audience.contacts)} contacts` : "—"],
+                  ["Template", template?.title || "—"],
+                  ["Attachment", media?.originalName || "None"],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-md bg-[#f7f8fa] p-4">
+                    <p className="text-[10px] text-[#8a8d91]">{label}</p>
+                    <p className="mt-1 text-xs font-semibold text-[#1c1e21]">{value}</p>
                   </div>
                 ))}
               </div>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <button className="rounded-2xl border border-[#1877F2] bg-[#E7F3FF] p-4 text-left">
-                  <p className="text-[13px] font-semibold text-[#1877F2]">Send now</p>
+                <button
+                  onClick={() => setSchedule("now")}
+                  className={`rounded-2xl border p-4 text-left ${schedule === "now" ? "border-[#1877F2] bg-[#E7F3FF]" : "border-[#eceef2] hover:bg-[#f7f8fa]"}`}
+                >
+                  <p className={`text-[13px] font-semibold ${schedule === "now" ? "text-[#1877F2]" : "text-[#1c1e21]"}`}>Send now</p>
                   <p className="mt-1 text-[11px] text-[#65676b]">Start immediately</p>
                 </button>
-                <button className="rounded-2xl border border-[#eceef2] p-4 text-left hover:bg-[#f7f8fa]">
-                  <p className="text-[13px] font-semibold text-[#1c1e21]">Schedule for later</p>
+                <button
+                  onClick={() => setSchedule("later")}
+                  className={`rounded-2xl border p-4 text-left ${schedule === "later" ? "border-[#1877F2] bg-[#E7F3FF]" : "border-[#eceef2] hover:bg-[#f7f8fa]"}`}
+                >
+                  <p className={`text-[13px] font-semibold ${schedule === "later" ? "text-[#1877F2]" : "text-[#1c1e21]"}`}>Schedule for later</p>
                   <p className="mt-1 text-[11px] text-[#65676b]">Choose a date and time</p>
                 </button>
               </div>
+              {schedule === "later" && (
+                <label className="field-label mt-4 block">
+                  Send time
+                  <input className="input mt-2" type="datetime-local" value={runAt} onChange={(event) => setRunAt(event.target.value)} />
+                </label>
+              )}
+              {error && <p className="mt-4 text-sm text-[#c95665]">{error}</p>}
             </div>
           )}
         </div>
@@ -146,8 +282,12 @@ export function CampaignModal({ onClose }) {
           <button onClick={() => (step === 1 ? onClose() : setStep(step - 1))} className="secondary-btn">
             {step === 1 ? "Cancel" : "Back"}
           </button>
-          <button onClick={() => (step < 3 ? setStep(step + 1) : setLaunched(true))} className="primary-btn">
-            {step === 3 ? "Launch campaign" : "Continue"}
+          <button
+            onClick={() => (step < 3 ? setStep(step + 1) : launch())}
+            disabled={submitting || uploading || (step === 1 && !name) || (step >= 2 && !String(message || "").trim() && !media)}
+            className="primary-btn"
+          >
+            {step === 3 ? (submitting ? "Launching…" : "Launch campaign") : "Continue"}
             <Icon name="arrow" size={14} />
           </button>
         </div>

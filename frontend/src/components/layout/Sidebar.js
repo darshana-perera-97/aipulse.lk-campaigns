@@ -1,7 +1,9 @@
 import { Icon } from "../ui/Icon";
-import { navSections } from "../../data/mock";
+import { navSections } from "../../constants/navigation";
+import { formatCount } from "../../api/format";
 
-export function Sidebar({ page, setPage, open, setOpen }) {
+export function Sidebar({ page, setPage, open, setOpen, settings }) {
+  const usage = settings?.usage;
   return (
     <>
       {open && (
@@ -27,19 +29,6 @@ export function Sidebar({ page, setPage, open, setOpen }) {
           </button>
         </div>
 
-        <div className="mx-2 mb-2 rounded-2xl border border-[#eceef2] bg-[#f7f8fa] p-2">
-          <button className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left transition hover:bg-white">
-            <div className="grid h-7 w-7 place-items-center rounded-lg bg-white text-[#1877F2]">
-              <Icon name="briefcase" size={14} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[12px] font-semibold text-[#1c1e21]">Growth HQ</p>
-              <p className="truncate text-[10px] text-[#8a8d91]">act_1849201</p>
-            </div>
-            <Icon name="chevron" size={13} className="rotate-90 text-[#8a8d91]" />
-          </button>
-        </div>
-
         <nav className="flex-1 overflow-y-auto pb-4">
           {navSections.map((section) => (
             <div key={section.label}>
@@ -61,7 +50,11 @@ export function Sidebar({ page, setPage, open, setOpen }) {
                       {active && <span className="absolute left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-[#1877F2]" />}
                       <Icon name={item.icon} size={16} />
                       <span>{item.label}</span>
-                      {item.label === "Campaigns" && <span className="ml-auto rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-[#8a8d91]">4</span>}
+                      {item.label === "Campaigns" && settings?.campaignCount != null && (
+                        <span className="ml-auto rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-[#8a8d91]">
+                          {settings.campaignCount}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -82,14 +75,14 @@ export function Sidebar({ page, setPage, open, setOpen }) {
           </button>
           <div className="rounded-2xl bg-gradient-to-br from-[#E7F3FF] to-[#f7f8fa] p-4">
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-[12px] font-semibold text-[#1c1e21]">Credits</p>
-              <span className="text-[11px] font-medium text-[#1877F2]">72%</span>
+              <p className="text-[12px] font-semibold text-[#1c1e21]">Messages sent</p>
+              <span className="text-[11px] font-medium text-[#1877F2]">{usage ? usage.readRate : ""}</span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-white/80">
-              <div className="h-full w-[72%] rounded-full bg-[#1877F2]" />
+              <div className="h-full rounded-full bg-[#1877F2]" style={{ width: `${usage?.readRateValue || 0}%` }} />
             </div>
             <p className="mt-2 text-[11px] text-[#65676b]">
-              2,760 left · <button className="font-semibold text-[#1877F2]">Upgrade</button>
+              {usage ? `${formatCount(usage.sent)} sent · ${formatCount(usage.contacts)} contacts` : "…"}
             </p>
           </div>
         </div>

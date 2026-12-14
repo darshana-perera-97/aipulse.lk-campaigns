@@ -1,8 +1,12 @@
 const { store, createId, save } = require("../data/store");
+const { isLiveRecord } = require("../data/records");
+const { enqueueCampaign } = require("../services/campaignDispatch");
+const { mediaKind } = require("../services/uploads");
+const { buildAnalytics } = require("../services/metrics");
 
 function listCampaigns(req, res) {
   const { status, q } = req.query;
-  let results = [...store.campaigns];
+  let results = store.campaigns.filter(isLiveRecord);
 
   if (status && status !== "All") {
     results = results.filter((c) => c.status === status);
@@ -17,7 +21,12 @@ function listCampaigns(req, res) {
     );
   }
 
-  res.json({ success: true, data: results, total: results.length });
+  res.json({
+    success: true,
+    data: results,
+    total: results.length,
+    kpis: buildAnalytics().campaignKpis,
+  });
 }
 
 function getCampaign(req, res) {
@@ -28,8 +37,37 @@ function getCampaign(req, res) {
   res.json({ success: true, data: campaign });
 }
 
+function normalizeMedia(media) {
+  if (!media || !media.filename) return null;
+  const filename = String(media.filename).split(/[/\\]/).pop();
+  if (!filename || filename !== media.filename) return null;
+  const mimetype = String(media.mimetype || "");
+  return {
+    filename,
+    mimetype,
+    originalName: String(media.originalName || filename),
+    kind: media.kind || mediaKind(mimetype),
+    url: `/uploads/${filename}`,
+  };
+}
+
+function uploadCampaignMedia(req, res) {
+  if (!req.file) {
+    return res.status(400).json({ success: false, error: "file is required" });
+  }
+
+  const media = {
+    filename: req.file.filename,
+    mimetype: req.file.mimetype,
+    originalName: req.file.originalname,
+    kind: mediaKind(req.file.mimetype),
+    url: `/uploads/${req.file.filename}`,
+  };
+  res.status(201).json({ success: true, data: media });
+}
+
 function createCampaign(req, res) {
-  const { name, segment, channel, status, runAt, message, templateId } = req.body;
+  const { name, segment, channel, status, runAt, message, templateId, media } = req.body;
 
   if (!name || !segment) {
     return res.status(400).json({
@@ -38,7 +76,17 @@ function createCampaign(req, res) {
     });
   }
 
+  const attachment = normalizeMedia(media);
+  if (!String(message || "").trim() && !attachment) {
+    return res.status(400).json({
+      success: false,
+      error: "Add a message or an attachment",
+    });
+  }
+
   const now = new Date().toISOString();
+  const scheduled = status === "Scheduled" || Boolean(runAt && status !== "Active");
+  const campaignStatus = scheduled ? "Scheduled" : status || "Active";
   const campaign = {
     id: createId(),
     name,
@@ -47,17 +95,33 @@ function createCampaign(req, res) {
     delivered: 0,
     read: 0,
     replied: 0,
-    status: status || (runAt ? "Scheduled" : "Active"),
+    failed: 0,
+    skipped: 0,
+    sentPhones: [],
+    status: campaignStatus,
     channel: channel || "WhatsApp",
-    runAt: runAt || null,
-    message: message || null,
+    runAt: scheduled ? runAt || null : null,
+    message: message || "",
     templateId: templateId || null,
+    media: attachment,
+    sendState: scheduled ? "scheduled" : "pending",
+    lastError: null,
+    time: scheduled && runAt
+      ? new Date(runAt).toLocaleDateString("en-US", { month: "short", day: "2-digit" })
+      : "Now",
     createdAt: now,
     updatedAt: now,
   };
 
   store.campaigns.unshift(campaign);
   save("campaigns");
+
+  if (campaign.sendState === "pending") {
+    enqueueCampaign(campaign.id).catch((err) => {
+      console.error("Campaign send failed", err);
+    });
+  }
+
   res.status(201).json({ success: true, data: campaign });
 }
 
@@ -67,10 +131,13 @@ function updateCampaign(req, res) {
     return res.status(404).json({ success: false, error: "Campaign not found" });
   }
 
-  const allowed = ["name", "segment", "status", "channel", "runAt", "message", "templateId"];
+  const allowed = ["name", "segment", "status", "channel", "runAt", "message", "templateId", "media"];
   const updates = {};
   for (const key of allowed) {
     if (req.body[key] !== undefined) updates[key] = req.body[key];
+  }
+  if (updates.media !== undefined) {
+    updates.media = normalizeMedia(updates.media);
   }
 
   store.campaigns[index] = {
@@ -100,4 +167,5 @@ module.exports = {
   createCampaign,
   updateCampaign,
   deleteCampaign,
+  uploadCampaignMedia,
 };

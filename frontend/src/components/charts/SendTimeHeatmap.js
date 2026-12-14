@@ -1,6 +1,4 @@
-import { sendTimeHeatmap } from "../../data/charts";
-
-export function SendTimeHeatmap() {
+export function SendTimeHeatmap({ data = [] }) {
   const hours = ["8am", "10am", "12pm", "2pm", "4pm"];
   const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   return (
@@ -14,7 +12,7 @@ export function SendTimeHeatmap() {
         ))}
       </div>
       <div className="space-y-2">
-        {sendTimeHeatmap.map((row, rowIndex) => (
+        {data.map((row, rowIndex) => (
           <div key={hours[rowIndex]} className="grid grid-cols-[36px_repeat(7,minmax(0,1fr))] gap-2">
             <div className="flex items-center text-[9px] text-[#8a8d91]">{hours[rowIndex]}</div>
             {row.map((intensity, colIndex) => (

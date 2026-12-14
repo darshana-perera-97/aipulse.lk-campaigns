@@ -1,15 +1,15 @@
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { FB_BLUE, FB_BLUE_SOFT, chartTooltipStyle } from "../../constants/theme";
-import { activityData } from "../../data/charts";
+import { axisCount } from "../../api/format";
 
-export function EngagementChart() {
+export function EngagementChart({ data = [] }) {
   return (
     <div className="mt-4 h-[240px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={activityData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+        <LineChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
           <CartesianGrid strokeDasharray="4 8" stroke="#eceef2" vertical={false} />
           <XAxis dataKey="date" tick={{ fill: "#8a8d91", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={28} />
-          <YAxis tick={{ fill: "#8a8d91", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(1)}k`} />
+          <YAxis tick={{ fill: "#8a8d91", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={axisCount} allowDecimals={false} />
           <Tooltip
             contentStyle={chartTooltipStyle}
             formatter={(value, name) => [value.toLocaleString(), name === "read" ? "Read" : "Replied"]}

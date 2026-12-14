@@ -1,7 +1,17 @@
 const { store, save } = require("../data/store");
+const { getStatus } = require("../services/whatsappClient");
+const { buildAnalytics, liveCampaigns, whatsAppStats } = require("../services/metrics");
 
 function getSettings(req, res) {
-  res.json({ success: true, data: store.settings });
+  const usage = buildAnalytics().usage;
+  res.json({
+    success: true,
+    data: {
+      ...store.settings,
+      campaignCount: liveCampaigns().length,
+      usage,
+    },
+  });
 }
 
 function updateProfile(req, res) {
@@ -17,7 +27,13 @@ function updateProfile(req, res) {
 }
 
 function getWhatsApp(req, res) {
-  res.json({ success: true, data: store.settings.whatsapp });
+  res.json({
+    success: true,
+    data: {
+      ...store.settings.whatsapp,
+      ...whatsAppStats(getStatus()),
+    },
+  });
 }
 
 function updateWhatsApp(req, res) {

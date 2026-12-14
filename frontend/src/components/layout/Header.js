@@ -1,6 +1,8 @@
 import { Icon } from "../ui/Icon";
+import { initials } from "../../api/format";
 
-export function Header({ title, subtitle, onMenu, onCreate }) {
+export function Header({ title, subtitle, onMenu, onCreate, profile }) {
+  const name = profile ? `${profile.firstName} ${profile.lastName}`.trim() : "";
   return (
     <header className="glass-header">
       <div className="flex items-center justify-between gap-4 px-4 py-3 md:px-7 lg:px-8">
@@ -35,10 +37,12 @@ export function Header({ title, subtitle, onMenu, onCreate }) {
             </button>
           )}
           <div className="ml-1 hidden items-center gap-2 rounded-full border border-[#e6e8ec] bg-white/80 py-1 pl-1 pr-3 sm:flex">
-            <div className="grid h-8 w-8 place-items-center rounded-full bg-[#E7F3FF] text-[11px] font-semibold text-[#1877F2]">JD</div>
+            <div className="grid h-8 w-8 place-items-center rounded-full bg-[#E7F3FF] text-[11px] font-semibold text-[#1877F2]">
+              {initials(name)}
+            </div>
             <div className="hidden xl:block">
-              <p className="text-[12px] font-medium leading-tight text-[#1c1e21]">Jordan Davis</p>
-              <p className="text-[10px] text-[#8a8d91]">Ad account</p>
+              <p className="text-[12px] font-medium leading-tight text-[#1c1e21]">{name}</p>
+              <p className="text-[10px] text-[#8a8d91]">{profile?.roleLabel || "Ad account"}</p>
             </div>
           </div>
         </div>

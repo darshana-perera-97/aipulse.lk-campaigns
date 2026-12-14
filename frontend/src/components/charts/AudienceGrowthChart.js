@@ -1,12 +1,11 @@
 import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { FB_BLUE, FB_BLUE_LIGHT, chartTooltipStyle } from "../../constants/theme";
-import { audienceGrowthData } from "../../data/charts";
 
-export function AudienceGrowthChart() {
+export function AudienceGrowthChart({ data = [] }) {
   return (
     <div className="mt-4 h-[240px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={audienceGrowthData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+        <AreaChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
           <defs>
             <linearGradient id="contactsFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={FB_BLUE} stopOpacity={0.2} />

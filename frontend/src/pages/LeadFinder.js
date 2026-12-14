@@ -1,14 +1,104 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "../components/ui/Icon";
-import { leads } from "../data/mock";
+import { api, BACKEND_DOWN } from "../api/client";
+import { avatarColor, formatCount, initials } from "../api/format";
+
+const EMPTY_FORM = {
+  jobTitle: "Marketing Director",
+  location: "United States",
+  industry: "Software & Technology",
+  companySize: "11–200 employees",
+  keywords: ["B2B", "SaaS", "Growth"],
+};
+
+function websiteHref(value) {
+  const website = String(value || "").trim();
+  if (!website) return "";
+  return /^https?:\/\//i.test(website) ? website : `https://${website}`;
+}
 
 export function LeadFinder({ setPage }) {
   const [searched, setSearched] = useState(false);
   const [selected, setSelected] = useState([]);
-  const toggle = (i) => setSelected((s) => (s.includes(i) ? s.filter((x) => x !== i) : [...s, i]));
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [keywordDraft, setKeywordDraft] = useState("");
+  const [leads, setLeads] = useState([]);
+  const [matchedEstimate, setMatchedEstimate] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [booting, setBooting] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let stop = false;
+    api("/api/leads")
+      .then((payload) => {
+        if (stop) return;
+        const rows = payload.data || [];
+        if (rows.length) {
+          setLeads(rows);
+          setMatchedEstimate(payload.matchedEstimate || payload.total || rows.length);
+          setSearched(true);
+        }
+      })
+      .catch((err) => {
+        if (!stop) setError(err.message || BACKEND_DOWN);
+      })
+      .finally(() => {
+        if (!stop) setBooting(false);
+      });
+    return () => {
+      stop = true;
+    };
+  }, []);
+
+  const toggle = (id) => setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+
+  const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
+
+  const addKeyword = (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const next = keywordDraft.trim();
+    if (!next || form.keywords.includes(next)) return;
+    setForm((current) => ({ ...current, keywords: [...current.keywords, next] }));
+    setKeywordDraft("");
+  };
+
+  const search = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const payload = await api("/api/leads/search", { method: "POST", body: form });
+      setLeads(payload.data || []);
+      setMatchedEstimate(payload.matchedEstimate || payload.total || 0);
+      setSelected([]);
+      setSearched(true);
+    } catch (err) {
+      setError(err.message || BACKEND_DOWN);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveSelected = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      await api("/api/leads/save", { method: "POST", body: { leadIds: selected } });
+      setPage("Contacts");
+    } catch (err) {
+      setError(err.message || "Could not save contacts");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="page-shell">
-      {!searched ? (
+      {booting ? (
+        <p className="text-sm text-[#65676b]">Loading leads…</p>
+      ) : !searched ? (
         <div className="mx-auto max-w-4xl">
           <div className="mb-6 rounded-md bg-[#0866FF] px-6 py-8 text-white md:px-10 md:py-10">
             <div className="mb-5 grid h-11 w-11 place-items-center rounded-md bg-white/15">
@@ -25,15 +115,15 @@ export function LeadFinder({ setPage }) {
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
               <label className="field-label">
                 Job title
-                <input className="input mt-2" placeholder="e.g. Head of Marketing" defaultValue="Marketing Director" />
+                <input className="input mt-2" placeholder="e.g. Head of Marketing" value={form.jobTitle} onChange={update("jobTitle")} />
               </label>
               <label className="field-label">
                 Location
-                <input className="input mt-2" placeholder="City or country" defaultValue="United States" />
+                <input className="input mt-2" placeholder="City or country" value={form.location} onChange={update("location")} />
               </label>
               <label className="field-label">
                 Industry
-                <select className="input mt-2">
+                <select className="input mt-2" value={form.industry} onChange={update("industry")}>
                   <option>Software & Technology</option>
                   <option>Retail & Ecommerce</option>
                   <option>Professional Services</option>
@@ -41,7 +131,7 @@ export function LeadFinder({ setPage }) {
               </label>
               <label className="field-label">
                 Company size
-                <select className="input mt-2">
+                <select className="input mt-2" value={form.companySize} onChange={update("companySize")}>
                   <option>11–200 employees</option>
                   <option>1–10 employees</option>
                   <option>201–1,000 employees</option>
@@ -51,17 +141,29 @@ export function LeadFinder({ setPage }) {
             <div className="mt-5">
               <p className="field-label">Keywords</p>
               <div className="mt-2 flex min-h-11 flex-wrap items-center gap-2 rounded-md border border-[#eceef2] px-3 py-2">
-                {["B2B", "SaaS", "Growth"].map((x) => (
-                  <span key={x} className="rounded-lg bg-[#E7F3FF] px-2 py-1 text-xs font-medium text-[#1877F2]">
-                    {x} ×
-                  </span>
+                {form.keywords.map((keyword) => (
+                  <button
+                    key={keyword}
+                    type="button"
+                    onClick={() => setForm((current) => ({ ...current, keywords: current.keywords.filter((item) => item !== keyword) }))}
+                    className="rounded-lg bg-[#E7F3FF] px-2 py-1 text-xs font-medium text-[#1877F2]"
+                  >
+                    {keyword} ×
+                  </button>
                 ))}
-                <input className="min-w-24 flex-1 text-xs outline-none" placeholder="Add keyword..." />
+                <input
+                  className="min-w-24 flex-1 text-xs outline-none"
+                  placeholder="Add keyword..."
+                  value={keywordDraft}
+                  onChange={(event) => setKeywordDraft(event.target.value)}
+                  onKeyDown={addKeyword}
+                />
               </div>
             </div>
-            <button onClick={() => setSearched(true)} className="primary-btn mt-6 w-full justify-center !py-3">
+            {error && <p className="mt-4 text-sm text-[#c95665]">{error}</p>}
+            <button onClick={search} disabled={loading} className="primary-btn mt-6 w-full justify-center !py-3">
               <Icon name="search" size={17} />
-              Find matching leads
+              {loading ? "Searching…" : "Find matching leads"}
             </button>
           </section>
         </div>
@@ -73,25 +175,32 @@ export function LeadFinder({ setPage }) {
                 ← Refine search
               </button>
               <p className="text-xs text-[#65676b]">
-                <b className="text-[#1c1e21]">1,248</b> matching leads
+                <b className="text-[#1c1e21]">{formatCount(matchedEstimate)}</b> matching leads
               </p>
             </div>
             {selected.length > 0 && (
-              <button onClick={() => setPage("Contacts")} className="primary-btn">
+              <button onClick={saveSelected} disabled={saving} className="primary-btn">
                 Save {selected.length} to contacts <Icon name="arrow" size={14} />
               </button>
             )}
           </div>
+          {error && <p className="mb-4 text-sm text-[#c95665]">{error}</p>}
           <div className="grid gap-4 xl:grid-cols-[230px_minmax(0,1fr)]">
             <aside className="card h-fit">
               <h3 className="text-sm font-bold">Filters</h3>
-              {["Job title", "Location", "Industry", "Company size", "Lead score"].map((f, i) => (
-                <div key={f} className="border-b border-[#eceef2] py-4 last:border-0">
+              {[
+                ["Job title", form.jobTitle],
+                ["Location", form.location],
+                ["Industry", form.industry],
+                ["Company size", form.companySize],
+                ["Lead score", ""],
+              ].map(([label, value], index) => (
+                <div key={label} className="border-b border-[#eceef2] py-4 last:border-0">
                   <button className="flex w-full items-center justify-between text-xs font-semibold text-[#1c1e21]">
-                    {f}
-                    <Icon name="chevron" size={12} className={i < 2 ? "rotate-90" : ""} />
+                    {label}
+                    <Icon name="chevron" size={12} className={index < 2 ? "rotate-90" : ""} />
                   </button>
-                  {i < 2 && <p className="mt-2 text-[10px] text-[#8a8d91]">{i === 0 ? "Marketing Director" : "United States"}</p>}
+                  {index < 2 && value && <p className="mt-2 text-[10px] text-[#8a8d91]">{value}</p>}
                 </div>
               ))}
             </aside>
@@ -103,32 +212,45 @@ export function LeadFinder({ setPage }) {
                 </button>
               </div>
               <div>
-                {leads.map((l, i) => (
-                  <div key={l.name} className="flex items-center gap-3 border-b border-[#eceef2] p-4 last:border-0 hover:bg-[#f7f8fa]">
+                {leads.length === 0 && <p className="p-6 text-sm text-[#8a8d91]">No leads match these filters.</p>}
+                {leads.map((lead, index) => (
+                  <div key={lead.id} className="flex items-center gap-3 border-b border-[#eceef2] p-4 last:border-0 hover:bg-[#f7f8fa]">
                     <button
-                      onClick={() => toggle(i)}
+                      onClick={() => toggle(lead.id)}
                       className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${
-                        selected.includes(i) ? "border-[#1877F2] bg-[#1877F2] text-white" : "border-slate-300"
+                        selected.includes(lead.id) ? "border-[#1877F2] bg-[#1877F2] text-white" : "border-slate-300"
                       }`}
                     >
-                      {selected.includes(i) && <Icon name="check" size={11} />}
+                      {selected.includes(lead.id) && <Icon name="check" size={11} />}
                     </button>
-                    <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-md text-xs font-bold ${l.color}`}>{l.initials}</div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-[#1c1e21]">{l.name}</p>
-                      <p className="mt-0.5 truncate text-[10px] text-[#8a8d91]">
-                        {l.role} at {l.company}
-                      </p>
+                    <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-md text-xs font-bold ${avatarColor(index)}`}>
+                      {initials(lead.name)}
                     </div>
-                    <div className="hidden w-36 items-center gap-1.5 text-[11px] text-[#65676b] md:flex">
-                      <Icon name="location" size={13} />
-                      {l.place}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-[#1c1e21]">{lead.name}</p>
+                      <p className="mt-0.5 truncate text-[10px] text-[#8a8d91]">
+                        {[lead.role, lead.place].filter(Boolean).join(" · ") || "Business"}
+                      </p>
+                      {lead.website && (
+                        <a
+                          href={websiteHref(lead.website)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-0.5 block truncate text-[10px] font-medium text-[#1877F2]"
+                        >
+                          {lead.website}
+                        </a>
+                      )}
+                    </div>
+                    <div className="hidden w-40 items-center gap-1.5 text-[11px] text-[#65676b] md:flex">
+                      <Icon name="phone" size={13} />
+                      <span className="truncate">{lead.phone || "No phone"}</span>
                     </div>
                     <div className="hidden w-24 items-center gap-2 sm:flex">
                       <div className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-100">
-                        <div style={{ width: `${l.score}%` }} className="h-full bg-[#1877F2]" />
+                        <div style={{ width: `${lead.score}%` }} className="h-full bg-[#1877F2]" />
                       </div>
-                      <span className="text-[10px] font-bold text-[#1877F2]">{l.score}%</span>
+                      <span className="text-[10px] font-bold text-[#1877F2]">{lead.score}%</span>
                     </div>
                     <button className="grid h-8 w-8 place-items-center rounded-lg border border-[#eceef2] text-[#8a8d91]">
                       <Icon name="chevron" size={13} />

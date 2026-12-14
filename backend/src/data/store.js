@@ -8,10 +8,13 @@ const COLLECTIONS = [
   "campaigns",
   "contacts",
   "leads",
+  "discoveredLeads",
   "templates",
   "analytics",
   "settings",
 ];
+
+const OPTIONAL_COLLECTIONS = new Set(["discoveredLeads"]);
 
 const createId = () => randomUUID();
 
@@ -28,6 +31,7 @@ function ensureDataDir() {
 function readCollection(collection) {
   const file = filePath(collection);
   if (!fs.existsSync(file)) {
+    if (OPTIONAL_COLLECTIONS.has(collection)) return [];
     throw new Error(`Missing data file: ${file}`);
   }
   return JSON.parse(fs.readFileSync(file, "utf8"));

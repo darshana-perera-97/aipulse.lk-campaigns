@@ -1,10 +1,8 @@
-import { conversionFunnelData } from "../../data/charts";
-
-export function ConversionFunnelChart() {
-  const max = conversionFunnelData[0].value;
+export function ConversionFunnelChart({ data = [] }) {
+  const max = Math.max(...data.map((item) => item.value), 1);
   return (
     <div className="mt-5 space-y-3">
-      {conversionFunnelData.map((item) => (
+      {data.map((item) => (
         <div key={item.stage}>
           <div className="mb-1.5 flex items-center justify-between text-[12px]">
             <span className="font-medium text-[#65676b]">{item.stage}</span>
@@ -13,7 +11,7 @@ export function ConversionFunnelChart() {
           <div className="h-2.5 overflow-hidden rounded-full bg-[#f0f2f5]">
             <div
               className="h-full rounded-full transition-all"
-              style={{ width: `${Math.max(8, (item.value / max) * 100)}%`, backgroundColor: item.fill }}
+              style={{ width: `${item.value ? Math.max(8, (item.value / max) * 100) : 0}%`, backgroundColor: item.fill }}
             />
           </div>
         </div>

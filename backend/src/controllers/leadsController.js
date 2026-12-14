@@ -1,63 +1,56 @@
 const { store, createId, save } = require("../data/store");
+const { searchPlaces } = require("../services/serper");
 
-function searchLeads(req, res) {
-  const {
-    jobTitle,
-    location,
-    industry,
-    companySize,
-    keywords,
-    minScore,
-  } = req.body || {};
-
-  let results = [...store.leads];
-
-  if (jobTitle) {
-    const q = String(jobTitle).toLowerCase();
-    results = results.filter((l) => l.role.toLowerCase().includes(q));
-  }
-
-  if (location) {
-    const q = String(location).toLowerCase();
-    results = results.filter((l) => l.place.toLowerCase().includes(q));
-  }
-
-  if (industry) {
-    results = results.filter((l) => l.industry === industry);
-  }
-
-  if (companySize) {
-    results = results.filter((l) => l.companySize === companySize);
-  }
-
-  if (keywords) {
-    const list = Array.isArray(keywords)
-      ? keywords.map((k) => String(k).toLowerCase())
-      : String(keywords)
-          .split(",")
-          .map((k) => k.trim().toLowerCase())
-          .filter(Boolean);
-
-    if (list.length) {
-      results = results.filter((l) =>
-        list.some((k) => l.keywords.map((x) => x.toLowerCase()).includes(k))
-      );
-    }
-  }
-
-  if (minScore !== undefined) {
-    const score = Number(minScore);
-    results = results.filter((l) => l.score >= score);
-  }
-
-  results.sort((a, b) => b.score - a.score);
-
+function listDiscoveredLeads(req, res) {
+  const results = store.discoveredLeads || [];
   res.json({
     success: true,
     data: results,
     total: results.length,
-    matchedEstimate: Math.max(results.length * 240, results.length),
+    matchedEstimate: results.length,
   });
+}
+
+function mapPlace(place) {
+  const rating = Number(place.rating) || 0;
+  const name = place.title || "Unknown business";
+  return {
+    id: createId(),
+    name,
+    role: place.category || "",
+    company: name,
+    place: place.address || "",
+    phone: place.phoneNumber || "",
+    website: place.website || "",
+    rating,
+    score: Math.round((Math.min(rating, 5) / 5) * 100),
+    source: "serper",
+    searchedAt: new Date().toISOString(),
+  };
+}
+
+async function searchLeads(req, res, next) {
+  try {
+    const places = await searchPlaces(req.body || {});
+    const results = places.map(mapPlace);
+    store.discoveredLeads = results;
+    save("discoveredLeads");
+    res.json({
+      success: true,
+      data: results,
+      total: results.length,
+      matchedEstimate: results.length,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+function findLead(leadId) {
+  return (
+    (store.discoveredLeads || []).find((lead) => lead.id === leadId) ||
+    store.leads.find((lead) => lead.id === leadId)
+  );
 }
 
 function saveLeadsToContacts(req, res) {
@@ -72,12 +65,14 @@ function saveLeadsToContacts(req, res) {
 
   const saved = [];
   for (const leadId of leadIds) {
-    const lead = store.leads.find((l) => l.id === leadId);
+    const lead = findLead(leadId);
     if (!lead) continue;
 
-    const already = store.contacts.find(
-      (c) => c.name === lead.name && c.company === lead.company
-    );
+    const phone = String(lead.phone || "").trim();
+    const already = store.contacts.find((contact) => {
+      if (phone && String(contact.phone || "").trim() === phone) return true;
+      return contact.name === lead.name && contact.company === lead.company;
+    });
     if (already) {
       saved.push(already);
       continue;
@@ -90,9 +85,10 @@ function saveLeadsToContacts(req, res) {
       company: lead.company,
       place: lead.place,
       score: lead.score,
-      whatsappVerified: true,
+      whatsappVerified: Boolean(phone),
       source: "Lead finder",
-      phone: "",
+      phone,
+      website: lead.website || "",
       email: "",
       addedAt: new Date().toISOString(),
     };
@@ -107,4 +103,4 @@ function saveLeadsToContacts(req, res) {
   res.status(201).json({ success: true, data: saved, total: saved.length });
 }
 
-module.exports = { searchLeads, saveLeadsToContacts };
+module.exports = { listDiscoveredLeads, searchLeads, saveLeadsToContacts };

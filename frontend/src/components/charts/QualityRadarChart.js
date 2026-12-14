@@ -1,12 +1,11 @@
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip } from "recharts";
 import { FB_BLUE, chartTooltipStyle } from "../../constants/theme";
-import { qualityRadarData } from "../../data/charts";
 
-export function QualityRadarChart() {
+export function QualityRadarChart({ data = [] }) {
   return (
     <div className="mt-2 h-[240px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <RadarChart data={qualityRadarData} cx="50%" cy="50%" outerRadius="70%">
+        <RadarChart data={data} cx="50%" cy="50%" outerRadius="70%">
           <PolarGrid stroke="#eceef2" />
           <PolarAngleAxis dataKey="metric" tick={{ fill: "#65676b", fontSize: 11 }} />
           <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />

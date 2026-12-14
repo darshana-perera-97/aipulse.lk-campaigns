@@ -12,35 +12,43 @@ import {
   WhatsApp,
   Settings,
 } from "./pages";
-import { pageMeta } from "./data/mock";
+import { pageMeta } from "./constants/navigation";
+import { useApi } from "./api/useApi";
 
 export default function App() {
   const [page, setPage] = useState("Dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
   const [campaignOpen, setCampaignOpen] = useState(false);
-  const [title, subtitle] = useMemo(() => pageMeta[page] || pageMeta.Dashboard, [page]);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const { data: settings, reload: reloadSettings } = useApi("/api/settings");
+  const [title, baseSubtitle] = useMemo(() => pageMeta[page] || pageMeta.Dashboard, [page]);
+  const subtitle =
+    page === "Dashboard" && settings?.profile?.firstName
+      ? `Welcome back, ${settings.profile.firstName}`
+      : baseSubtitle;
   const canCreate = ["Dashboard", "Campaigns", "Templates"].includes(page);
 
   return (
     <div className="min-h-screen bg-[#f3f5f8] text-[#1c1e21]">
-      <Sidebar page={page} setPage={setPage} open={menuOpen} setOpen={setMenuOpen} />
+      <Sidebar page={page} setPage={setPage} open={menuOpen} setOpen={setMenuOpen} settings={settings} />
       <div className="flex min-h-screen flex-col lg:pl-[248px]">
         <main className="relative flex min-h-screen min-w-0 flex-1 flex-col">
           <Header
             title={title}
             subtitle={subtitle}
+            profile={settings?.profile}
             onMenu={() => setMenuOpen(true)}
             onCreate={canCreate ? () => setCampaignOpen(true) : undefined}
           />
           <div className="flex-1">
-            {page === "Dashboard" && <Dashboard setPage={setPage} openCampaign={() => setCampaignOpen(true)} />}
-            {page === "Campaigns" && <Campaigns openCampaign={() => setCampaignOpen(true)} />}
+            {page === "Dashboard" && <Dashboard key={refreshKey} setPage={setPage} openCampaign={() => setCampaignOpen(true)} />}
+            {page === "Campaigns" && <Campaigns key={refreshKey} openCampaign={() => setCampaignOpen(true)} />}
             {page === "Lead finder" && <LeadFinder setPage={setPage} />}
-            {page === "Contacts" && <Contacts />}
+            {page === "Contacts" && <Contacts key={refreshKey} />}
             {page === "Templates" && <Templates openCampaign={() => setCampaignOpen(true)} />}
             {page === "Analytics" && <Analytics />}
             {page === "WhatsApp" && <WhatsApp />}
-            {page === "Settings" && <Settings />}
+            {page === "Settings" && <Settings onSaved={reloadSettings} />}
           </div>
           <CopyrightBar />
           {canCreate && (
@@ -51,7 +59,17 @@ export default function App() {
           )}
         </main>
       </div>
-      {campaignOpen && <CampaignModal onClose={() => setCampaignOpen(false)} />}
+      {campaignOpen && (
+        <CampaignModal
+          onClose={() => setCampaignOpen(false)}
+          onCreated={() => {
+            setCampaignOpen(false);
+            setPage("Campaigns");
+            setRefreshKey((value) => value + 1);
+            reloadSettings();
+          }}
+        />
+      )}
     </div>
   );
 }
