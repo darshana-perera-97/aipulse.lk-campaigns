@@ -1,0 +1,133 @@
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    font-family: "Manrope", sans-serif;
+    background: #f3f5f8;
+    color: #1c1e21;
+    letter-spacing: -0.01em;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
+    outline: 2px solid #1877f2;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-[20px] border border-white/80 bg-white/90 p-6 shadow-[0_1px_2px_rgba(28,30,33,0.04),0_8px_24px_rgba(28,30,33,0.03)] backdrop-blur-sm;
+  }
+
+  .section-title {
+    @apply text-[15px] font-semibold tracking-[-0.02em] text-[#1c1e21];
+  }
+
+  .section-subtitle {
+    @apply mt-1 text-[12px] font-normal text-[#8a8d91];
+  }
+
+  .primary-btn {
+    @apply inline-flex items-center gap-2 rounded-full bg-[#1877f2] px-4 py-2.5 text-[13px] font-semibold text-white shadow-[0_8px_20px_rgba(24,119,242,0.25)] transition hover:bg-[#166fe5] hover:shadow-[0_10px_24px_rgba(24,119,242,0.3)] active:scale-[0.98];
+  }
+
+  .secondary-btn {
+    @apply inline-flex items-center gap-2 rounded-full border border-[#e6e8ec] bg-white/80 px-4 py-2.5 text-[13px] font-semibold text-[#1c1e21] backdrop-blur transition hover:bg-white;
+  }
+
+  .select-btn {
+    @apply inline-flex items-center gap-2 rounded-full border border-[#e6e8ec] bg-white/70 px-3 py-1.5 text-[12px] font-medium text-[#65676b] transition hover:bg-white hover:text-[#1c1e21];
+  }
+
+  .input {
+    @apply w-full rounded-2xl border border-[#e6e8ec] bg-[#f7f8fa] px-3.5 py-2.5 text-[13px] text-[#1c1e21] outline-none transition placeholder:text-[#8a8d91] focus:border-[#1877f2] focus:bg-white focus:ring-4 focus:ring-[#1877f2]/10;
+  }
+
+  .field-label {
+    @apply text-[12px] font-medium text-[#65676b];
+  }
+
+  .icon-btn {
+    @apply grid h-10 w-10 place-items-center rounded-full border border-[#e6e8ec] bg-white/80 text-[#65676b] backdrop-blur transition hover:bg-white hover:text-[#1c1e21];
+  }
+
+  .page-shell {
+    @apply px-4 pb-10 pt-2 md:px-7 lg:px-8;
+  }
+
+  .fab {
+    @apply fixed bottom-16 right-5 z-30 inline-flex items-center gap-2 rounded-full bg-[#1877f2] px-5 py-3.5 text-[13px] font-semibold text-white shadow-[0_12px_32px_rgba(24,119,242,0.35)] transition hover:bg-[#166fe5] md:hidden;
+  }
+
+  .glass-header {
+    @apply sticky top-0 z-20 border-b border-[#e6e8ec]/70 bg-[#f3f5f8]/75 backdrop-blur-xl;
+  }
+
+  .segmented {
+    @apply inline-flex items-center gap-0.5 rounded-full bg-[#eef0f3] p-1;
+  }
+
+  .segmented-item {
+    @apply rounded-full px-3 py-1.5 text-[12px] font-medium text-[#65676b] transition;
+  }
+
+  .segmented-item-active {
+    @apply bg-white text-[#1c1e21] shadow-[0_1px_3px_rgba(28,30,33,0.08)];
+  }
+
+  .kpi-strip {
+    @apply grid overflow-hidden rounded-[20px] border border-white/80 bg-white/90 shadow-[0_1px_2px_rgba(28,30,33,0.04),0_8px_24px_rgba(28,30,33,0.03)] backdrop-blur-sm sm:grid-cols-2 xl:grid-cols-4;
+  }
+
+  .kpi-cell {
+    @apply relative p-5 md:p-6;
+  }
+
+  .kpi-cell:not(:last-child)::after {
+    content: "";
+    @apply absolute bottom-5 right-0 top-5 hidden w-px bg-[#eceef2] xl:block;
+  }
+
+  .nav-section-label {
+    @apply px-3 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8a8d91];
+  }
+
+  .search-field {
+    @apply flex h-10 w-full max-w-md items-center gap-2 rounded-full border border-[#e6e8ec] bg-white/80 px-3.5 text-[13px] text-[#8a8d91] shadow-[0_1px_2px_rgba(28,30,33,0.03)] backdrop-blur transition focus-within:border-[#1877f2] focus-within:ring-4 focus-within:ring-[#1877f2]/10;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #d0d4da;
+}
